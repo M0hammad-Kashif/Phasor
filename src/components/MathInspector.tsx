@@ -14,15 +14,15 @@ export function MathInspector(){
   const metrics=useMemo(()=>{
     const effective=orderCoefficients(applySpectrumFilters(coefficients,{mode:filterMode,cutoff,highCutoff,phaseScramble,gains,rolloff,phaseShift,timeShift,quantization}),order).filter(c=>c.amp>0&&!muted.includes(c.k));
     const active=effective.slice(0,harmonics), sorted=coefficients.slice().sort((a,b)=>b.amp-a.amp),total=coefficients.reduce((sum,c)=>sum+c.amp*c.amp,0)||1;
-    const source=resample(points,128),center=source.reduce((sum,p)=>({x:sum.x+p.x/source.length,y:sum.y+p.y/source.length}),{x:0,y:0});let square=0,maxError=0;
-    source.forEach((point,i)=>{const actual={x:point.x-center.x,y:point.y-center.y},reconstructed=evaluate(active,2*Math.PI*i/source.length);const error=Math.hypot(actual.x-reconstructed.x,actual.y-reconstructed.y);square+=error*error;maxError=Math.max(maxError,error);});
-    let energy=0;const energyCurve=sorted.slice(0,128).map(c=>{energy+=c.amp*c.amp;return energy/total*100;});
+    const source=resample(points,128),center=source.reduce((sum,p)=>({x:sum.x+p.x/source.length,y:sum.y+p.y/source.length}),{x:0,y:0});
+    const errors=source.map((point,i)=>{const actual={x:point.x-center.x,y:point.y-center.y},reconstructed=evaluate(active,2*Math.PI*i/source.length);return Math.hypot(actual.x-reconstructed.x,actual.y-reconstructed.y)});
+    const energyCurve=sorted.slice(0,128).reduce((acc,c)=>{const energy=acc.energy+c.amp*c.amp;return {energy,curve:[...acc.curve,energy/total*100]}},{energy:0,curve:[] as number[]}).curve;
     const activeEnergy=active.reduce((sum,c)=>sum+c.amp*c.amp,0)/total*100;
-    return {active,rmse:Math.sqrt(square/source.length),maxError,energyCurve,activeEnergy,compression:active.length?points.length/active.length:0};
+    return {active,rmse:Math.sqrt(errors.reduce((sum,value)=>sum+value*value,0)/source.length),maxError:Math.max(...errors),energyCurve,activeEnergy,compression:active.length?points.length/active.length:0};
   },[points,coefficients,harmonics,muted,gains,filterMode,cutoff,highCutoff,phaseScramble,rolloff,phaseShift,timeShift,quantization,order]);
   const terms=metrics.active.slice(0,5).map(c=>`${c.amp.toFixed(1)}e^{i(${c.k}t${c.phase<0?'−':'+'}${Math.abs(c.phase).toFixed(2)})}`).join(' + ');
   const path=metrics.energyCurve.map((y,i)=>`${i/127*100},${100-y}`).join(' ');
-  return <details className="math-inspector" id="math-inspector" onToggle={event=>setExpanded(event.currentTarget.open)}><summary><span className="math-summary-icon"><Sigma size={14}/></span><span><b>Show the math</b><small>COEFFICIENTS · ENERGY · RECONSTRUCTION ERROR</small></span><ChevronDown size={14} className="math-chevron"/></summary>
+  return <details className="math-inspector" data-tour="math" id="math-inspector" onToggle={event=>setExpanded(event.currentTarget.open)}><summary><span className="math-summary-icon"><Sigma size={14}/></span><span><b>Show the math</b><small>COEFFICIENTS · ENERGY · RECONSTRUCTION ERROR</small></span><ChevronDown size={14} className="math-chevron"/></summary>
     <div className="math-inspector-body"><div className="math-intro"><div><div className="eyebrow">LIVE MATHEMATICAL INSPECTOR</div><h3>The drawing, in numbers.</h3></div><div className="math-pill"><Activity size={11}/> {metrics.active.length} ACTIVE TERMS</div></div>
       <div className="math-equation" dangerouslySetInnerHTML={formula(katex,String.raw`z(t)=\sum_{k=-N/2}^{N/2-1} c_k e^{ikt},\quad c_k=\frac{1}{N}\sum_{n=0}^{N-1}z_n e^{-i2\pi kn/N}`)}/>
       <div className="series-label">CURRENT SERIES <span>FIRST {Math.min(5,metrics.active.length)} TERMS</span></div><div className="series-expression" dangerouslySetInnerHTML={formula(katex,terms?`z(t)=${terms}${metrics.active.length>5?'+\\cdots':''}`:'z(t)=0')}/>

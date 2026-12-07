@@ -37,6 +37,35 @@ Vite proxies `/api` and `/health` to the local API. Set `VITE_API_BASE_URL` when
 - Local draft recovery, SQLite-backed share links and gallery, and JSON/CSV/SVG/NumPy exports.
 - Dark responsive studio layout, built with React, TypeScript, Vite, Tailwind CSS v4, Zustand, and Lucide.
 
+## Docker and deployment
+
+Start the full stack (PostgreSQL, FastAPI, and the production frontend) with:
+
+```sh
+docker compose up --build
+```
+
+Open `http://localhost:8080`. For local development, the API defaults to SQLite; set `DATABASE_URL` to a PostgreSQL connection string to use PostgreSQL. `vercel.json` configures the SPA build and shared-link routes. `render.yaml` provides a backend service template; set `VITE_API_BASE_URL` to the deployed API's `/api/v1` URL and configure `CORS_ORIGINS` for the frontend domain.
+
+## Quality checks
+
+```sh
+npm run lint
+npm test
+npm run build
+.venv/bin/ruff check backend
+.venv/bin/mypy --config-file backend/pyproject.toml backend/app
+PYTHONPATH=backend .venv/bin/pytest backend/tests
+```
+
+GitHub Actions runs the frontend lint, unit tests, production build, backend lint, type check, and API/math tests for pushes and pull requests.
+
+## Keyboard shortcuts
+
+- `Space`: play or pause; `R`: reset; `F`: center the canvas.
+- `M`: open the math inspector; `G`: toggle the source path; `Z`: Zen mode.
+- `1–9`: load a preset; `?`: shortcuts and the recruiter tour; `Esc`: close overlays or leave Zen mode.
+
 ## API surface
 
 - `GET /health`

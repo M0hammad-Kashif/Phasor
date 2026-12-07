@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.extract import router as extract_router
 from app.api.v1.shares import router as shares_router
@@ -41,6 +42,6 @@ async def health() -> dict[str, object]:
         async with engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
         database = "ok"
-    except Exception:
+    except SQLAlchemyError:
         database = "unavailable"
     return {"status": "ok" if database == "ok" else "degraded", "database": database, "version": app.version, "uptime_seconds": round(time.monotonic() - _started_at, 2)}

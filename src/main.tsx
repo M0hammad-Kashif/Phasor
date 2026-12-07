@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { useStudio } from './store/studio';
 import { projectConfig } from './api/project';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Point } from './math/fourier';
 
 const draftKey='epispec-studio-draft-v1';
@@ -16,4 +17,4 @@ useStudio.subscribe(state=>{
   saveTimer=window.setTimeout(()=>{try{localStorage.setItem(draftKey,JSON.stringify({title:state.presetName,points:state.points,config:projectConfig()}));}catch{/* Storage may be full or disabled. */}},250);
 });
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);

@@ -1,16 +1,17 @@
 from __future__ import annotations
 
 import io
+import itertools
 import math
 import re
 import xml.etree.ElementTree as ET
-from typing import Annotated
+from typing import Annotated, Any
 
 import cv2
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from pydantic import BaseModel, Field
 from PIL import Image, ImageDraw, ImageFont
+from pydantic import BaseModel, Field
 from svgpathtools import parse_path
 
 from app.extractors.geometry import normalize_points, resample_contour
@@ -146,7 +147,7 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
     if not contours:
         raise HTTPException(status_code=422, detail="No supported path or shape was found in the SVG.")
     # The first extraction slice returns the longest contour to keep the epicycle path continuous.
-    contour = max(contours, key=lambda path: sum(math.dist(a, b) for a, b in zip(path, path[1:])))
+    contour = max(contours, key=lambda path: sum(math.dist(a, b) for a, b in itertools.pairwise(path)))
     try:
         sampled = resample_contour(contour, payload.samples)
         return PointResponse(source="svg", points=normalize_points(sampled), count=len(sampled))
@@ -169,9 +170,9 @@ def extract_text(payload: TextRequest) -> PointResponse:
     width, height = max(1, bounds[2] - bounds[0]), max(1, bounds[3] - bounds[1])
     if width * height > 12_000_000:
         raise HTTPException(status_code=422, detail="Text is too wide to render.")
-    mask = Image.new("L", (width + 48, height + 48), 0)
+    mask = Image.new("L", (int(width + 48), int(height + 48)), 0)
     ImageDraw.Draw(mask).text((24 - bounds[0], 24 - bounds[1]), text, font=font, fill=255, stroke_width=1, stroke_fill=255)
-    binary = np.array(mask, dtype=np.uint8)
+    binary: Any = np.array(mask, dtype=np.uint8)
     # Bridge normal letter spacing into a readable single silhouette while keeping word gaps.
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 11))
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)

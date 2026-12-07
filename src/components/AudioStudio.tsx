@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioLines, Mic, Music2, Pause, Play, Upload, Volume2 } from 'lucide-react';
 import { applySpectrumFilters } from '../math/filters';
 import { orderCoefficients, type Coefficient } from '../math/fourier';
@@ -25,7 +25,7 @@ export function AudioStudio() {
   useEffect(()=>{ if(oscillator.current&&context.current) oscillator.current.frequency.setTargetAtTime(pitch,context.current.currentTime,.04); },[pitch]);
   useEffect(()=>useStudio.subscribe(state=>{if(oscillator.current&&context.current)oscillator.current.setPeriodicWave(makeWave(context.current,state));}),[]);
   const ensureContext = async () => { if(!context.current) context.current=new AudioContext(); if(context.current.state==='suspended') await context.current.resume(); return context.current; };
-  const stopSynth = () => { if(oscillator.current){try{oscillator.current.stop()}catch{} oscillator.current.disconnect(); oscillator.current=null;} if(master.current){master.current.disconnect();master.current=null;} setPlaying(false); };
+  const stopSynth = useCallback(() => { if(oscillator.current){try{oscillator.current.stop()}catch{/* already stopped */} oscillator.current.disconnect(); oscillator.current=null;} if(master.current){master.current.disconnect();master.current=null;} setPlaying(false); },[]);
   const playSynth = async () => {
     if(playing){stopSynth();return;}
     try {
@@ -35,9 +35,9 @@ export function AudioStudio() {
       oscillator.current=source;master.current=gain;setPlaying(true);
     } catch { setPlaying(false);setAudioError('Audio synthesis is unavailable in this browser.'); }
   };
-  const restoreLiveShape=()=>{const original=originalMicState.current;if(original){useStudio.getState().setLiveAudioCoefficients(original.coefficients,original.name);originalMicState.current=null;}};
-  const stopMic = () => { if(meterFrame.current)cancelAnimationFrame(meterFrame.current);stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;setListening(false);setMicLevel(0);restoreLiveShape(); };
-  const stopFile=()=>{if(meterFrame.current)cancelAnimationFrame(meterFrame.current);if(fileSource.current){try{fileSource.current.stop()}catch{}fileSource.current.disconnect();fileSource.current=null;}fileGain.current?.disconnect();fileGain.current=null;setFileName('');setMicLevel(0);restoreLiveShape();};
+  const restoreLiveShape=useCallback(()=>{const original=originalMicState.current;if(original){useStudio.getState().setLiveAudioCoefficients(original.coefficients,original.name);originalMicState.current=null;}},[]);
+  const stopMic = useCallback(() => { if(meterFrame.current)cancelAnimationFrame(meterFrame.current);stream.current?.getTracks().forEach(track=>track.stop());stream.current=null;setListening(false);setMicLevel(0);restoreLiveShape(); },[restoreLiveShape]);
+  const stopFile=useCallback(()=>{if(meterFrame.current)cancelAnimationFrame(meterFrame.current);if(fileSource.current){try{fileSource.current.stop()}catch{/* already stopped */}fileSource.current.disconnect();fileSource.current=null;}fileGain.current?.disconnect();fileGain.current=null;setFileName('');setMicLevel(0);restoreLiveShape();},[restoreLiveShape]);
   const startMeter=(analyser:AnalyserNode)=>{const values=new Uint8Array(analyser.fftSize);let last=0;const tick=(now:number)=>{analyser.getByteTimeDomainData(values);if(now-last>100){let energy=0;for(const value of values){const sample=(value-128)/128;energy+=sample*sample;}setMicLevel(Math.min(1,Math.sqrt(energy/values.length)*2.8));useStudio.getState().setLiveAudioCoefficients(makeMicCoefficients(values));last=now;}meterFrame.current=requestAnimationFrame(tick);};meterFrame.current=requestAnimationFrame(tick);};
   const loadAudioFile=async(file?:File)=>{if(!file)return;setAudioError('');if(file.size>10*1024*1024){setAudioError('Audio files are limited to 10 MB.');return;}try{stopMic();stopFile();const audio=await ensureContext(),buffer=await audio.decodeAudioData(await file.arrayBuffer());if(buffer.duration>10)throw new Error('Audio clips are limited to 10 seconds.');const state=useStudio.getState();originalMicState.current={coefficients:state.coefficients,name:state.presetName};const source=audio.createBufferSource(),analyser=audio.createAnalyser(),gain=audio.createGain();analyser.fftSize=512;source.buffer=buffer;source.connect(analyser);analyser.connect(gain);gain.gain.value=volume;gain.connect(audio.destination);source.onended=()=>{if(fileSource.current===source)stopFile()};fileSource.current=source;fileGain.current=gain;setFileName(file.name);source.start();startMeter(analyser);}catch(reason){stopFile();setAudioError(reason instanceof Error?reason.message:'Could not decode this audio file.');}};
   const toggleMic = async () => {
@@ -49,7 +49,7 @@ export function AudioStudio() {
       setListening(true);startMeter(analyser);
     }catch{stopMic();setAudioError('Microphone access is unavailable or was denied.');}
   };
-  useEffect(()=>()=>{stopSynth();stopMic();stopFile();void context.current?.close();},[]);
+  useEffect(()=>()=>{stopSynth();stopMic();stopFile();void context.current?.close();},[stopSynth,stopMic,stopFile]);
   return <section className="audio-card"><div className="audio-title"><span className="audio-icon"><AudioLines size={14}/></span><div><b>Audio lab</b><small>HEAR THE SPECTRUM</small></div><span className="audio-live"><i/> AUDIO</span></div>
     <div className="audio-row"><button className={`audio-play ${playing?'active':''}`} aria-label={playing?'Stop synth':'Play synth'} onClick={()=>void playSynth()}>{playing?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button><div className="audio-row-copy"><b>{playing?'Synth playing':'Shape synthesizer'}</b><small>Additive · {pitch} Hz fundamental</small></div><Music2 size={14} className="audio-row-icon"/></div>
     <div className="audio-slider"><span><Music2 size={11}/> PITCH</span><input aria-label="Synth base pitch" type="range" min="55" max="440" step="1" value={pitch} onChange={e=>setPitch(+e.target.value)}/><b>{pitch}Hz</b></div><div className="audio-slider"><span><Volume2 size={11}/> VOLUME</span><input aria-label="Synth volume" type="range" min="0" max="0.35" step="0.01" value={volume} onChange={e=>setVolume(+e.target.value)}/><b>{Math.round(volume*100)}%</b></div>

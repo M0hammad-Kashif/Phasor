@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Sequence
 
@@ -24,7 +25,7 @@ def resample_contour(points: Sequence[tuple[float, float]], count: int = 1024) -
         raise ValueError("A contour needs at least three points.")
     closed = list(points) if points[0] == points[-1] else [*points, points[0]]
     cumulative = [0.0]
-    for a, b in zip(closed, closed[1:]):
+    for a, b in itertools.pairwise(closed):
         cumulative.append(cumulative[-1] + math.dist(a, b))
     total = cumulative[-1]
     if not total:

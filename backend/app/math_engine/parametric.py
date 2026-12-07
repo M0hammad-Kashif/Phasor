@@ -34,6 +34,10 @@ class ExpressionError(ValueError):
     pass
 
 
+def _valid_constant(value: object) -> bool:
+    return type(value) in (int, float) and abs(value) <= _MAX_MAGNITUDE  # type: ignore[arg-type]
+
+
 def compile_expression(source: str) -> ast.Expression:
     if len(source) > 256:
         raise ExpressionError("Expression is too long (maximum 256 characters).")
@@ -44,6 +48,7 @@ def compile_expression(source: str) -> ast.Expression:
     nodes = list(ast.walk(tree))
     if len(nodes) > _MAX_NODES:
         raise ExpressionError("Expression is too complex.")
+    called_functions = {id(node.func) for node in nodes if isinstance(node, ast.Call)}
     for node in nodes:
         if isinstance(node, ast.BinOp):
             if type(node.op) not in _ALLOWED_BINARY:
@@ -57,9 +62,11 @@ def compile_expression(source: str) -> ast.Expression:
         elif isinstance(node, ast.Name):
             if node.id not in {"t", *_FUNCTIONS, *_CONSTANTS}:
                 raise ExpressionError(f"Unknown name: {node.id}")
+            if node.id in _FUNCTIONS and id(node) not in called_functions:
+                raise ExpressionError("Math function names must be called.")
         elif not isinstance(node, (ast.Expression, ast.Load, ast.Constant, ast.operator, ast.unaryop)):
             raise ExpressionError("This expression syntax is not allowed.")
-        elif isinstance(node, ast.Constant) and (type(node.value) not in (int, float) or abs(node.value) > _MAX_MAGNITUDE):
+        elif isinstance(node, ast.Constant) and not _valid_constant(node.value):
             raise ExpressionError("Only finite numeric constants are allowed.")
     return tree
 
@@ -68,13 +75,15 @@ def _evaluate(node: ast.AST, t: float) -> float:
     if isinstance(node, ast.Expression):
         return _evaluate(node.body, t)
     if isinstance(node, ast.Constant):
+        if not isinstance(node.value, (int, float)):
+            raise ExpressionError("Only numeric constants are allowed.")
         return float(node.value)
     if isinstance(node, ast.Name):
         if node.id == "t":
             return t
         if node.id in _CONSTANTS:
             return _CONSTANTS[node.id]
-        return _FUNCTIONS[node.id]  # Called only by the ast.Call branch.
+        raise ExpressionError("Math function names must be called.")
     if isinstance(node, ast.UnaryOp):
         return _ALLOWED_UNARY[type(node.op)](_evaluate(node.operand, t))
     if isinstance(node, ast.BinOp):
@@ -83,7 +92,9 @@ def _evaluate(node: ast.AST, t: float) -> float:
             raise ExpressionError("Exponent magnitude is limited to 32.")
         return _ALLOWED_BINARY[type(node.op)](left, right)
     if isinstance(node, ast.Call):
-        fn = _FUNCTIONS[node.func.id]  # validated in compile_expression
+        if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCTIONS:
+            raise ExpressionError("Only approved math functions may be called.")
+        fn = _FUNCTIONS[node.func.id]
         args = [_evaluate(arg, t) for arg in node.args]
         if fn in (min, max) and len(args) < 1:
             raise ExpressionError("min and max need at least one argument.")

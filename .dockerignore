@@ -1,0 +1,11 @@
+.git
+.venv
+node_modules
+dist
+__pycache__
+*.py[cod]
+backend/*.db
+
+backend/
+.github/
+README.md
