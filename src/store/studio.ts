@@ -12,7 +12,7 @@ type StudioState = {
   rolloff: RolloffType; phaseShift: number; timeShift: number; quantization: 0 | 4 | 8 | 16;
   noiseLevel: number; windowType: WindowType; spectrumView: SpectrumView; logScale: boolean;
   showCircles: boolean; showOriginal: boolean; order: 'amplitude' | 'frequency' | 'alternating';
-  setPreset: (id: string) => void; setPoints: (points: Point[]) => void; setPlaying: (playing: boolean) => void;
+  setPreset: (id: string) => void; setPoints: (points: Point[]) => void; setLiveAudioCoefficients: (coefficients: Coefficient[], name?: string) => void; setPlaying: (playing: boolean) => void;
   setSpeed: (speed: number) => void; setHarmonics: (count: number) => void; setFilterMode: (mode: FilterMode) => void;
   setCutoff: (cutoff: number) => void; setHighCutoff: (cutoff: number) => void; setGain: (k: number, gain: number) => void;
   togglePhaseScramble: () => void; setRolloff: (rolloff: RolloffType) => void; setPhaseShift: (shift: number) => void;
@@ -42,6 +42,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   playing: true, speed: 0.1, harmonics: 96, ...clearStudioFilters(), showCircles: true, showOriginal: false, order: 'amplitude',
   setPreset: id => { const p = presets.find(item => item.id === id); if (p) set({ presetId: p.id, presetName: p.name, points: p.points, coefficients: computeFourier(p.points), harmonics: 96, ...clearStudioFilters() }); },
   setPoints: points => set({ presetId: 'custom', presetName: 'Your drawing', points, coefficients: computeFourier(points), harmonics: 96, ...clearStudioFilters() }),
+  setLiveAudioCoefficients: (coefficients, name='Microphone input') => set({ coefficients, presetName: name }),
   setPlaying: playing => set({ playing }), setSpeed: speed => set({ speed }), setHarmonics: harmonics => set({ harmonics }),
   setFilterMode: filterMode => set(s => ({ filterMode, highCutoff: (filterMode === 'bandpass' || filterMode === 'bandstop') ? Math.max(s.cutoff, s.highCutoff) : s.highCutoff })), setCutoff: cutoff => set(s => ({ cutoff, highCutoff: (s.filterMode === 'bandpass' || s.filterMode === 'bandstop') ? Math.max(cutoff, s.highCutoff) : s.highCutoff })), setHighCutoff: highCutoff => set(s => ({ highCutoff: Math.max(s.cutoff, highCutoff) })),
   setGain: (k, gain) => set(s => ({ gains: { ...s.gains, [k]: Math.max(0, Math.min(2, gain)) } })),

@@ -4,12 +4,22 @@ An interactive Fourier epicycle playground. Pick a bundled curve, draw directly 
 
 ## Run locally
 
+Start the backend first in one terminal:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements.txt
+PYTHONPATH=backend .venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Then start the frontend in another terminal:
+
 ```sh
 npm install
 npm run dev
 ```
 
-Create a production build with `npm run build`.
+Vite proxies `/api` and `/health` to the local API. Set `VITE_API_BASE_URL` when deploying the frontend separately. Create a frontend production build with `npm run build`.
 
 ## What's here
 
@@ -21,8 +31,16 @@ Create a production build with `npm run build`.
 - Low-pass, high-pass, band-pass, and notch filters with ideal, Gaussian, or Butterworth responses; phase scrambling and reset.
 - Phase and time shifts, 4/8/16-bit coefficient quantization, repeatable input noise, and Hann/Hamming/Blackman window options.
 - Magnitude and phase charts, linear and dB magnitude scales, and one-click spectral demos.
+- SVG and raster image extraction, text silhouettes, and safely evaluated parametric equations through FastAPI.
+- Web Audio additive synthesis with live filter audition, short audio file input, and microphone-driven epicycles.
 - Dark responsive studio layout, built with React, TypeScript, Vite, Tailwind CSS v4, Zustand, and Lucide.
 
-## Current scope
+## API surface
 
-This is the first frontend MVP. Upload/extract flows, audio, backend persistence, sharing, and export formats are future slices. Fourier analysis is client-side, so the bundled presets start instantly and work without a server.
+- `GET /health`
+- `POST /api/v1/extract/parametric`
+- `POST /api/v1/extract/svg`
+- `POST /api/v1/extract/image`
+- `POST /api/v1/extract/text`
+
+SVG import accepts paths, circles, ellipses, rectangles, and polygons; it rejects scripts, external references, entities, and transformed elements. Image uploads are limited to 5 MB and 20 megapixels. The first release selects the longest detected contour for continuous epicycle playback. Fourier analysis and the bundled presets stay client-side, so the landing animation works before the API starts.
