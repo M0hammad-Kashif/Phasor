@@ -50,3 +50,37 @@ button { color: inherit; }
 @media (max-width:860px){.tour-header-button{font-size:0;width:29px;padding:0}.tour-header-button:after{content:"▶";font-size:9px}.zen-exit{top:auto;bottom:10px;right:10px}.tour-card{bottom:10px}.zen-mode .center-stage{padding-left:10px;padding-right:10px}}
 .phase-step{width:18px;height:20px;display:grid;place-items:center;padding:0;border:1px solid #26313a;border-radius:3px;background:#11171d;color:#8f9ba3;cursor:pointer}.phase-step:hover{border-color:#718d5b;color:#c7f5a1}.transport-track .timeline{position:static;appearance:none;display:block;flex:1;min-width:40px;width:auto!important;height:3px;margin:0;background:#26313a;border-radius:5px}.transport-track .timeline::-webkit-slider-thumb{appearance:none;width:8px;height:8px;border:1px solid #10170b;border-radius:50%;background:#d7ffb2;box-shadow:0 0 7px #b7f47b;cursor:pointer}.transport-track .timeline::-moz-range-thumb{width:7px;height:7px;border:1px solid #10170b;border-radius:50%;background:#d7ffb2;box-shadow:0 0 7px #b7f47b;cursor:pointer}
 .share-tag-control{display:flex;align-items:center;justify-content:space-between;margin:10px 0;padding:8px 9px;border:1px solid #29343c;border-radius:4px;background:#0d1319;color:#8f9ba3;font:7px "DM Mono";letter-spacing:.5px}.share-tag-control select{min-width:100px;padding:5px 7px;border:1px solid #36434a;border-radius:3px;background:#141b21;color:#d9e2e4;font:8px "DM Sans"}
+/* Readable workspace: roomier rails and fewer simultaneously open controls. */
+.workspace{grid-template-columns:300px minmax(420px,1fr) 320px}
+.left-rail,.right-rail{padding-left:19px;padding-right:19px}
+.rail-title{font-size:11px}
+.input-card-title b,.upload-option b{font-size:13px}
+.input-card-title small,.upload-option small{font-size:11px}
+.preset-option{height:46px}
+.preset-label b{font-size:12px}
+.preset-label small{font-size:10px}
+.show-presets-button{width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding:8px 9px;border:1px solid #29343c;border-radius:4px;background:#11171d;color:#c5d0d5;font:11px "DM Sans";cursor:pointer}
+.show-presets-button:hover{border-color:#718d5b;color:#d9f3c6}
+.show-presets-button span{color:#b7f47b;font-size:15px}
+.control-heading b{font-size:12px}
+.control-card p,.insight-card p{font-size:11px}
+.control-value small{font-size:10px}
+.range-labels,.filter-cutoff-label,.rolloff-control>span,.right-footer,.statusbar{font-size:9px}
+.segmented button,.filter-modes button,.chart-tabs button,.log-toggle{font-size:10px}
+.filter-cutoff-label b{font-size:11px}
+.phase-toggle b{font-size:10px}.phase-toggle small{font-size:9px}
+.window-chips button,.filter-preset-chips button{font-size:9px;padding:7px 8px}
+.advanced-controls{margin:3px 0 11px;border:1px solid #27333b;border-radius:5px;background:#0d1319}
+.advanced-controls>summary{display:flex;align-items:center;gap:8px;padding:13px 11px;cursor:pointer;list-style:none;color:#d4dde0}
+.advanced-controls>summary::-webkit-details-marker{display:none}
+.advanced-controls>summary::after{content:"+";margin-left:auto;color:#b7f47b;font-size:17px}
+.advanced-controls[open]>summary::after{content:"−"}
+.advanced-controls>summary b{font-size:12px;font-weight:600}
+.advanced-controls>summary span{color:#86939b;font-size:10px}
+.advanced-control-list{padding:0 10px 8px}
+.advanced-control-list>.control-card,.advanced-control-list>.audio-card,.advanced-control-list>.insight-card{margin-top:8px}
+.extractor-head b{font-size:11px}.extractor-head small{font-size:9px}
+.extractor-tabs button{font-size:9px;padding:8px 2px}
+.param-form label{font-size:10px}.param-form>small{font-size:9px}.file-drop b{font-size:10px}.file-drop small{font-size:9px}
+@media (max-width:1120px){.workspace{grid-template-columns:260px minmax(390px,1fr) 280px}.left-rail,.right-rail{padding-left:14px;padding-right:14px}}
+@media (max-width:860px){.workspace{grid-template-columns:1fr}.left-rail,.right-rail{padding:12px}.preset-option{height:39px}.advanced-controls{grid-column:1/-1}.advanced-controls>summary{padding:10px}.advanced-control-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.advanced-control-list>.control-card,.advanced-control-list>.audio-card,.advanced-control-list>.insight-card{margin:0}.advanced-control-list>.phase-controls,.advanced-control-list>.audio-card,.advanced-control-list>.insight-card{grid-column:1/-1}.input-card-title b,.upload-option b{font-size:12px}.input-card-title small,.upload-option small{font-size:10px}.preset-label b{font-size:10px}.preset-label small{font-size:9px}.extractor-tabs button{font-size:8px}}
