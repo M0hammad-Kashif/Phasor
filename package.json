@@ -10,8 +10,9 @@
     "api": ".venv/bin/uvicorn app.main:app --reload --app-dir backend --port 8000"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "latest",
     "@tailwindcss/vite": "latest",
+    "@vitejs/plugin-react": "latest",
+    "katex": "^0.19.1",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

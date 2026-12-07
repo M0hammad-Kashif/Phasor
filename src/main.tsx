@@ -1,5 +1,19 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { useStudio } from './store/studio';
+import { projectConfig } from './api/project';
+import type { Point } from './math/fourier';
+
+const draftKey='epispec-studio-draft-v1';
+try {
+  const stored=localStorage.getItem(draftKey);
+  if(stored){const draft=JSON.parse(stored) as {points?:Point[];title?:string;config?:Record<string,unknown>};if(Array.isArray(draft.points)&&draft.points.length>=3&&draft.points.length<=10_000&&draft.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))useStudio.getState().restoreProject(draft.points,draft.title||'Recovered drawing',draft.config);}
+}catch{localStorage.removeItem(draftKey);}
+let saveTimer=0;
+useStudio.subscribe(state=>{
+  window.clearTimeout(saveTimer);
+  saveTimer=window.setTimeout(()=>{try{localStorage.setItem(draftKey,JSON.stringify({title:state.presetName,points:state.points,config:projectConfig()}));}catch{/* Storage may be full or disabled. */}},250);
+});
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

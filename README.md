@@ -33,6 +33,8 @@ Vite proxies `/api` and `/health` to the local API. Set `VITE_API_BASE_URL` when
 - Magnitude and phase charts, linear and dB magnitude scales, and one-click spectral demos.
 - SVG and raster image extraction, text silhouettes, and safely evaluated parametric equations through FastAPI.
 - Web Audio additive synthesis with live filter audition, short audio file input, and microphone-driven epicycles.
+- KaTeX math inspector with live Fourier terms, Parseval energy curve, RMSE, max error, and compression metrics.
+- Local draft recovery, SQLite-backed share links and gallery, and JSON/CSV/SVG/NumPy exports.
 - Dark responsive studio layout, built with React, TypeScript, Vite, Tailwind CSS v4, Zustand, and Lucide.
 
 ## API surface
@@ -42,5 +44,9 @@ Vite proxies `/api` and `/health` to the local API. Set `VITE_API_BASE_URL` when
 - `POST /api/v1/extract/svg`
 - `POST /api/v1/extract/image`
 - `POST /api/v1/extract/text`
+- `POST /api/v1/shares`
+- `GET /api/v1/shares/{slug}`
+- `GET /api/v1/gallery`
+- `POST /api/v1/shares/{slug}/like`
 
-SVG import accepts paths, circles, ellipses, rectangles, and polygons; it rejects scripts, external references, entities, and transformed elements. Image uploads are limited to 5 MB and 20 megapixels. The first release selects the longest detected contour for continuous epicycle playback. Fourier analysis and the bundled presets stay client-side, so the landing animation works before the API starts.
+SVG import accepts paths, circles, ellipses, rectangles, and polygons; it rejects scripts, external references, entities, and transformed elements. Image uploads are limited to 5 MB and 20 megapixels. The first release selects the longest detected contour for continuous epicycle playback. Share data uses async SQLAlchemy with SQLite by default; set `DATABASE_URL` to a PostgreSQL URL to use Postgres. Fourier analysis and the bundled presets stay client-side, so the landing animation works before the API starts.
