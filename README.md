@@ -17,7 +17,8 @@ Create a production build with `npm run build`.
 - Arc-length resampling and a normalized complex DFT in `src/math/fourier.ts`.
 - A high-DPI canvas animation loop for rotating vectors and the reconstructed trail.
 - Freehand pointer drawing, magnitude/frequency/alternating vector order, harmonic count, low-pass cutoff, circle and source overlays.
-- Interactive magnitude bars with click-to-mute and live energy-retention readout.
+- Interactive magnitude bars with click-to-mute, drag-to-sculpt gain, and live energy readout.
+- Low-pass, high-pass, band-pass, and notch filters, plus phase scrambling and spectrum reset.
 - Dark responsive studio layout, built with React, TypeScript, Vite, Tailwind CSS v4, Zustand, and Lucide.
 
 ## Current scope

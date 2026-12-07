@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { orderCoefficients, type Point } from '../math/fourier';
+import { applySpectrumFilters } from '../math/filters';
 import { useStudio } from '../store/studio';
 
 export function EpicycleCanvas() {
@@ -9,7 +10,9 @@ export function EpicycleCanvas() {
   const playing = useStudio(s => s.playing), points = useStudio(s => s.points);
   const previousShape = useRef(points);
   const coefficients = useStudio(s => s.coefficients), harmonics = useStudio(s => s.harmonics);
-  const speed = useStudio(s => s.speed), lowPass = useStudio(s => s.lowPass), muted = useStudio(s => s.muted), showCircles = useStudio(s => s.showCircles);
+  const speed = useStudio(s => s.speed), muted = useStudio(s => s.muted), showCircles = useStudio(s => s.showCircles);
+  const filterMode = useStudio(s => s.filterMode), cutoff = useStudio(s => s.cutoff), highCutoff = useStudio(s => s.highCutoff);
+  const phaseScramble = useStudio(s => s.phaseScramble), gains = useStudio(s => s.gains);
   const showOriginal = useStudio(s => s.showOriginal), order = useStudio(s => s.order);
   const setPoints = useStudio(s => s.setPoints);
 
@@ -40,9 +43,9 @@ export function EpicycleCanvas() {
       ctx.strokeStyle = 'rgba(166,190,212,.12)'; ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
       const centerX = w / 2, centerY = h / 2;
       const scale = Math.min(w / 550, h / 430, 1.15);
-      const ordered = orderCoefficients(coefficients, order).filter(c => !muted.includes(c.k));
-      const maxCount = Math.max(1, Math.min(harmonics, Math.round(ordered.length * lowPass)));
-      const active = ordered.slice(0, maxCount);
+      const filtered = applySpectrumFilters(coefficients, { mode: filterMode, cutoff, highCutoff, phaseScramble, gains }).filter(c => !muted.includes(c.k) && c.amp > 0);
+      const ordered = orderCoefficients(filtered, order);
+      const active = ordered.slice(0, Math.max(1, Math.min(harmonics, ordered.length)));
       const elapsed = s.last ? Math.min((now - s.last) / 1000, .05) : 0; s.last = now;
       if (playing && !s.drawing) { s.t = (s.t + elapsed * speed * Math.PI * 2) % (Math.PI * 2); }
       let x = centerX, y = centerY;
@@ -69,7 +72,7 @@ export function EpicycleCanvas() {
     };
     raf = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(raf); observer.disconnect(); };
-  }, [playing, points, coefficients, harmonics, speed, lowPass, muted, showCircles, showOriginal, order]);
+  }, [playing, points, coefficients, harmonics, speed, muted, showCircles, showOriginal, order, filterMode, cutoff, highCutoff, phaseScramble, gains]);
 
   const pointFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
