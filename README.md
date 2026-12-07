@@ -18,7 +18,9 @@ Create a production build with `npm run build`.
 - A high-DPI canvas animation loop for rotating vectors and the reconstructed trail.
 - Freehand pointer drawing, magnitude/frequency/alternating vector order, harmonic count, low-pass cutoff, circle and source overlays.
 - Interactive magnitude bars with click-to-mute, drag-to-sculpt gain, and live energy readout.
-- Low-pass, high-pass, band-pass, and notch filters, plus phase scrambling and spectrum reset.
+- Low-pass, high-pass, band-pass, and notch filters with ideal, Gaussian, or Butterworth responses; phase scrambling and reset.
+- Phase and time shifts, 4/8/16-bit coefficient quantization, repeatable input noise, and Hann/Hamming/Blackman window options.
+- Magnitude and phase charts, linear and dB magnitude scales, and one-click spectral demos.
 - Dark responsive studio layout, built with React, TypeScript, Vite, Tailwind CSS v4, Zustand, and Lucide.
 
 ## Current scope

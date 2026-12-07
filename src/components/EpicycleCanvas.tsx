@@ -12,6 +12,7 @@ export function EpicycleCanvas() {
   const coefficients = useStudio(s => s.coefficients), harmonics = useStudio(s => s.harmonics);
   const speed = useStudio(s => s.speed), muted = useStudio(s => s.muted), showCircles = useStudio(s => s.showCircles);
   const filterMode = useStudio(s => s.filterMode), cutoff = useStudio(s => s.cutoff), highCutoff = useStudio(s => s.highCutoff);
+  const rolloff=useStudio(s=>s.rolloff),phaseShift=useStudio(s=>s.phaseShift),timeShift=useStudio(s=>s.timeShift),quantization=useStudio(s=>s.quantization);
   const phaseScramble = useStudio(s => s.phaseScramble), gains = useStudio(s => s.gains);
   const showOriginal = useStudio(s => s.showOriginal), order = useStudio(s => s.order);
   const setPoints = useStudio(s => s.setPoints);
@@ -43,7 +44,7 @@ export function EpicycleCanvas() {
       ctx.strokeStyle = 'rgba(166,190,212,.12)'; ctx.beginPath(); ctx.moveTo(w/2, 0); ctx.lineTo(w/2, h); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
       const centerX = w / 2, centerY = h / 2;
       const scale = Math.min(w / 550, h / 430, 1.15);
-      const filtered = applySpectrumFilters(coefficients, { mode: filterMode, cutoff, highCutoff, phaseScramble, gains }).filter(c => !muted.includes(c.k) && c.amp > 0);
+      const filtered = applySpectrumFilters(coefficients, { mode: filterMode, cutoff, highCutoff, phaseScramble, gains, rolloff, phaseShift, timeShift, quantization }).filter(c => !muted.includes(c.k) && c.amp > 0);
       const ordered = orderCoefficients(filtered, order);
       const active = ordered.slice(0, Math.max(1, Math.min(harmonics, ordered.length)));
       const elapsed = s.last ? Math.min((now - s.last) / 1000, .05) : 0; s.last = now;
@@ -72,7 +73,7 @@ export function EpicycleCanvas() {
     };
     raf = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(raf); observer.disconnect(); };
-  }, [playing, points, coefficients, harmonics, speed, muted, showCircles, showOriginal, order, filterMode, cutoff, highCutoff, phaseScramble, gains]);
+  }, [playing, points, coefficients, harmonics, speed, muted, showCircles, showOriginal, order, filterMode, cutoff, highCutoff, phaseScramble, gains, rolloff, phaseShift, timeShift, quantization]);
 
   const pointFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

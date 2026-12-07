@@ -1,5 +1,6 @@
 export type Point = { x: number; y: number };
 export type Coefficient = { k: number; re: number; im: number; amp: number; phase: number };
+export type WindowType = 'rectangular' | 'hann' | 'hamming' | 'blackman';
 
 export function resample(points: Point[], count = 512): Point[] {
   if (points.length < 2) return points;
@@ -21,11 +22,17 @@ export function resample(points: Point[], count = 512): Point[] {
   return out;
 }
 
-export function computeFourier(input: Point[]): Coefficient[] {
+export function computeFourier(input: Point[], windowType: WindowType = 'rectangular'): Coefficient[] {
   const points = resample(input, 512);
   if (points.length < 2) return [];
   const center = points.reduce((a, p) => ({ x: a.x + p.x / points.length, y: a.y + p.y / points.length }), { x: 0, y: 0 });
-  const centered = points.map(p => ({ x: p.x - center.x, y: p.y - center.y }));
+  const centered = points.map((p, n) => {
+    const angle = 2 * Math.PI * n / Math.max(points.length - 1, 1);
+    const window = windowType === 'hann' ? 0.5 * (1 - Math.cos(angle))
+      : windowType === 'hamming' ? 0.54 - 0.46 * Math.cos(angle)
+      : windowType === 'blackman' ? 0.42 - 0.5 * Math.cos(angle) + 0.08 * Math.cos(2 * angle) : 1;
+    return { x: (p.x - center.x) * window, y: (p.y - center.y) * window };
+  });
   const N = centered.length;
   const result: Coefficient[] = [];
   for (let j = 0; j < N; j++) {
