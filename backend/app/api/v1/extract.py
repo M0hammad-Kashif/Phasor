@@ -23,6 +23,7 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_SVG_CHARS = 4_500_000
 MAX_SVG_ELEMENTS = 10_000
 MAX_SVG_PATH_COMMANDS = 250_000
+MAX_SVG_CONTOURS = 5_000
 
 
 class ParametricRequest(BaseModel):
@@ -119,12 +120,110 @@ def _svg_element_points(element: ET.Element, samples: int) -> list[tuple[float, 
     return []
 
 
-def _sample_path(path: Any, length: float, samples: int) -> list[tuple[float, float]]:
+def _sample_path(path: Any, samples: int) -> list[tuple[float, float]]:
     return [
         (point.real, point.imag)
         for i in range(samples)
-        for point in (path.point(path.ilength(length * i / samples)),)
+        # Final arc-length resampling below evens out this cheap parameter-space sample.
+        for point in (path.point(i / samples),)
     ]
+
+
+Matrix = tuple[float, float, float, float, float, float]
+_IDENTITY: Matrix = (1, 0, 0, 1, 0, 0)
+
+
+def _multiply_matrix(left: Matrix, right: Matrix) -> Matrix:
+    a, b, c, d, e, f = left
+    g, h, i, j, k, m = right
+    return (a*g+c*h, b*g+d*h, a*i+c*j, b*i+d*j, a*k+c*m+e, b*k+d*m+f)
+
+
+def _parse_transform(value: str | None) -> Matrix:
+    result = _IDENTITY
+    if not value:
+        return result
+    transform_pattern = re.compile(r"([A-Za-z]+)\s*\(([^)]*)\)")
+    matches = list(transform_pattern.finditer(value))
+    if not matches or re.sub(transform_pattern, "", value).strip(" ,\t\r\n"):
+        raise ValueError("Invalid SVG transform.")
+    number_pattern = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?")
+    for match in matches:
+        values_text = match.group(2)
+        values = [float(item) for item in number_pattern.findall(values_text)]
+        if re.sub(number_pattern, "", values_text).strip(" ,\t\r\n") or any(not math.isfinite(item) or abs(item) > 1e6 for item in values):
+            raise ValueError("Invalid SVG transform values.")
+        name = match.group(1).lower()
+        if name == "matrix" and len(values) == 6:
+            operation = tuple(values)
+        elif name == "translate" and len(values) in {1, 2}:
+            operation = (1, 0, 0, 1, values[0], values[1] if len(values) == 2 else 0)
+        elif name == "scale" and len(values) in {1, 2}:
+            operation = (values[0], 0, 0, values[-1], 0, 0)
+        elif name == "rotate" and len(values) in {1, 3}:
+            angle = math.radians(values[0])
+            cosine, sine = math.cos(angle), math.sin(angle)
+            rotation: Matrix = (cosine, sine, -sine, cosine, 0, 0)
+            if len(values) == 3:
+                cx, cy = values[1:]
+                operation = _multiply_matrix(_multiply_matrix((1, 0, 0, 1, cx, cy), rotation), (1, 0, 0, 1, -cx, -cy))
+            else:
+                operation = rotation
+        elif name in {"skewx", "skewy"} and len(values) == 1:
+            tangent = math.tan(math.radians(values[0]))
+            operation = (1, 0, tangent, 1, 0, 0) if name == "skewx" else (1, tangent, 0, 1, 0, 0)
+        else:
+            raise ValueError("Unsupported SVG transform.")
+        result = _multiply_matrix(result, operation)  # type: ignore[arg-type]
+    return result
+
+
+def _apply_matrix(points: list[tuple[float, float]], matrix: Matrix) -> list[tuple[float, float]]:
+    a, b, c, d, e, f = matrix
+    return [(a*x+c*y+e, b*x+d*y+f) for x, y in points]
+
+
+def _element_matrices(root: ET.Element) -> dict[int, Matrix]:
+    matrices: dict[int, Matrix] = {}
+    stack = [(root, _IDENTITY)]
+    while stack:
+        element, parent = stack.pop()
+        try:
+            matrix = _multiply_matrix(parent, _parse_transform(element.attrib.get("transform")))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="SVG contains an invalid or unsupported transform.") from exc
+        matrices[id(element)] = matrix
+        stack.extend((child, matrix) for child in element)
+    return matrices
+
+
+def _connect_contours(contours: list[tuple[float, list[tuple[float, float]]]]) -> list[tuple[float, float]]:
+    if not contours:
+        return []
+    remaining = contours.copy()
+    current_index = max(range(len(remaining)), key=lambda index: remaining[index][0])
+    _, first = remaining.pop(current_index)
+    connected = first.copy()
+    greedy_searches = min(512, len(remaining))
+    for _ in range(greedy_searches):
+        endpoint = connected[-1]
+        next_index = -1
+        reverse = False
+        best_distance = math.inf
+        for index, (_, contour) in enumerate(remaining):
+            start_distance = math.dist(endpoint, contour[0])
+            end_distance = math.dist(endpoint, contour[-1])
+            if start_distance < best_distance:
+                next_index, reverse, best_distance = index, False, start_distance
+            if end_distance < best_distance:
+                next_index, reverse, best_distance = index, True, end_distance
+        _, contour = remaining.pop(next_index)
+        connected.extend(reversed(contour) if reverse else contour)
+    # Keep every remaining contour while bounding the quadratic nearest-neighbour work.
+    for _, contour in remaining:
+        reverse = math.dist(connected[-1], contour[-1]) < math.dist(connected[-1], contour[0])
+        connected.extend(reversed(contour) if reverse else contour)
+    return connected
 
 
 @router.post("/svg", response_model=PointResponse)
@@ -143,13 +242,10 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
         if tag in {"script", "foreignobject", "iframe", "object", "embed", "use", "animate", "set"}:
             raise HTTPException(status_code=422, detail=f"SVG element '{tag}' is not allowed.")
         for key, value in element.attrib.items():
-            if key.lower() == "transform":
-                raise HTTPException(status_code=422, detail="SVG transforms must be baked into path coordinates before import.")
             if key.lower().startswith("on") or (key.lower().endswith("href") and not value.startswith("#")):
                 raise HTTPException(status_code=422, detail="Script and external resource attributes are not allowed in SVG.")
-    longest_length = 0.0
-    longest_path: Any | None = None
-    longest_shape: list[tuple[float, float]] = []
+    matrices = _element_matrices(root)
+    candidates: list[tuple[float, Any, list[tuple[float, float]] | None, Matrix]] = []
     total_path_commands = 0
     for element in elements:
         if _local_name(element.tag) == "path":
@@ -162,11 +258,13 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
                 continue
             try:
                 path = parse_path(data)
-                length = path.length(error=1e-3)
             except (ValueError, ZeroDivisionError, OverflowError):
                 continue
-            if length > longest_length:
-                longest_length, longest_path, longest_shape = length, path, []
+            if len(path):
+                matrix = matrices[id(element)]
+                estimate = _apply_matrix(_sample_path(path, min(32, payload.samples)), matrix)
+                transformed_length = sum(math.dist(a, b) for a, b in itertools.pairwise([*estimate, estimate[0]]))
+                candidates.append((transformed_length, path, None, matrix))
             continue
         try:
             # Low-cost perimeter estimates are enough to compare primitive shapes.
@@ -174,14 +272,27 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
         except (ValueError, ZeroDivisionError, OverflowError) as exc:
             raise HTTPException(status_code=422, detail="An SVG path could not be sampled.") from exc
         if len(points) >= 3:
+            matrix = matrices[id(element)]
+            points = _apply_matrix(points, matrix)
             length = sum(math.dist(a, b) for a, b in itertools.pairwise([*points, points[0]]))
-            if length > longest_length:
-                longest_length, longest_shape, longest_path = length, points, None
-    if longest_length <= 0:
+            if length > 0:
+                candidates.append((length, None, points, matrix))
+    if not candidates:
         raise HTTPException(status_code=422, detail="No supported path or shape was found in the SVG.")
     try:
-        # Sample only the winning path; complex documents can contain thousands of glyph paths.
-        contour = _sample_path(longest_path, longest_length, payload.samples) if longest_path is not None else longest_shape
+        # Preserve multi-path drawings and connect contours from nearest endpoints.
+        candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+        candidates = candidates[:MAX_SVG_CONTOURS]
+        total_length = sum(length for length, _, _, _ in candidates)
+        point_budget = min(MAX_SAMPLES * 4, max(payload.samples * 4, len(candidates) * 2))
+        extra_budget = max(0, point_budget - 2 * len(candidates))
+        contours = []
+        for length, path, shape, matrix in candidates:
+            count = 2 + int(extra_budget * length / total_length)
+            points = _apply_matrix(_sample_path(path, count), matrix) if path is not None else (shape or [])
+            if len(points) >= 2:
+                contours.append((length, points))
+        contour = _connect_contours(contours)
         sampled = resample_contour(contour, payload.samples)
         return PointResponse(source="svg", points=normalize_points(sampled), count=len(sampled))
     except ValueError as exc:

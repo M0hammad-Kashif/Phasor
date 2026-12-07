@@ -39,6 +39,18 @@ def test_svg_import_accepts_documents_with_many_vector_paths(client):
     assert response.json()["count"] == 128
 
 
+def test_svg_import_flattens_group_transforms_and_connects_paths(client):
+    svg = '''<svg xmlns="http://www.w3.org/2000/svg">
+      <g transform="translate(20, 10) scale(2)">
+        <path d="M0 0 L10 0 L10 10 Z"/>
+        <path d="M30 0 L40 0 L40 10 Z"/>
+      </g>
+    </svg>'''
+    response = client.post("/api/v1/extract/svg", json={"svg": svg, "samples": 128})
+    assert response.status_code == 200
+    assert response.json()["count"] == 128
+
+
 def test_share_round_trip_gallery_and_like(client):
     payload = {"title": "Test curve", "tag": "Math", "points": [{"x": 0, "y": 0}, {"x": 40, "y": 0}, {"x": 0, "y": 40}], "config": {"harmonics": 12, "filterMode": "lowpass"}}
     created = client.post("/api/v1/shares", json=payload)
@@ -53,3 +65,18 @@ def test_share_round_trip_gallery_and_like(client):
     assert gallery.json()["items"][0]["slug"] == slug
     liked = client.post(f"/api/v1/shares/{slug}/like")
     assert liked.json()["likes"] == 1
+
+
+def test_share_config_size_is_bounded(client):
+    payload = {
+        "title": "Large config",
+        "points": [{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 1}],
+        "config": {"oversized": "x" * 33_000},
+    }
+    assert client.post("/api/v1/shares", json=payload).status_code == 422
+
+
+def test_share_creation_is_rate_limited(client):
+    payload = {"title": "Rate test", "points": [{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 1}]}
+    responses = [client.post("/api/v1/shares", json=payload) for _ in range(12)]
+    assert any(response.status_code == 429 for response in responses)

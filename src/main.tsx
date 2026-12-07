@@ -6,7 +6,8 @@ import { projectConfig } from './api/project';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { Point } from './math/fourier';
 
-const draftKey='epispec-studio-draft-v1';
+const shareSlug=window.location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/)?.[1];
+const draftKey=shareSlug?`epispec-studio-draft-v1-share-${shareSlug}`:'epispec-studio-draft-v1';
 try {
   const stored=localStorage.getItem(draftKey);
   if(stored){const draft=JSON.parse(stored) as {points?:Point[];title?:string;config?:Record<string,unknown>};if(Array.isArray(draft.points)&&draft.points.length>=3&&draft.points.length<=10_000&&draft.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)))useStudio.getState().restoreProject(draft.points,draft.title||'Recovered drawing',draft.config);}

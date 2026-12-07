@@ -6,6 +6,11 @@ const circle = (count=80):Point[]=>Array.from({length:count},(_,i)=>({x:100*Math
 
 describe('Fourier geometry',()=>{
   it('resamples a polyline to the requested point count',()=>{expect(resample(circle(40),128)).toHaveLength(128)});
+  it('closes an open stroke while resampling the final segment',()=>{
+    const result=resample([{x:0,y:0},{x:10,y:0},{x:10,y:10}],4);
+    expect(result).toHaveLength(4);
+    expect(result[3].x).toBeLessThan(10);
+  });
   it('reconstructs a smooth contour closely with the full coefficient set',()=>{
     const points=circle(),sampled=resample(points,512),coefficients=computeFourier(points);let error=0;
     for(let i=0;i<64;i++){const actual=sampled[i*8],rebuilt=evaluate(coefficients,2*Math.PI*i/64);error+=Math.hypot(actual.x-rebuilt.x,actual.y-rebuilt.y);}

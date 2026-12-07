@@ -23,7 +23,14 @@ export function AudioStudio() {
   const originalMicState = useRef<{coefficients:Coefficient[];name:string}|null>(null);
   useEffect(()=>{ if(master.current) master.current.gain.setTargetAtTime(volume,master.current.context.currentTime,.03);if(fileGain.current&&context.current)fileGain.current.gain.setTargetAtTime(volume,context.current.currentTime,.03); },[volume]);
   useEffect(()=>{ if(oscillator.current&&context.current) oscillator.current.frequency.setTargetAtTime(pitch,context.current.currentTime,.04); },[pitch]);
-  useEffect(()=>useStudio.subscribe(state=>{if(oscillator.current&&context.current)oscillator.current.setPeriodicWave(makeWave(context.current,state));}),[]);
+  useEffect(()=>{
+    let previous=useStudio.getState();
+    return useStudio.subscribe(state=>{
+      const synthChanged=state.coefficients!==previous.coefficients||state.harmonics!==previous.harmonics||state.filterMode!==previous.filterMode||state.cutoff!==previous.cutoff||state.highCutoff!==previous.highCutoff||state.phaseScramble!==previous.phaseScramble||state.gains!==previous.gains||state.rolloff!==previous.rolloff||state.phaseShift!==previous.phaseShift||state.timeShift!==previous.timeShift||state.quantization!==previous.quantization||state.order!==previous.order||state.muted!==previous.muted;
+      previous=state;
+      if(synthChanged&&oscillator.current&&context.current)oscillator.current.setPeriodicWave(makeWave(context.current,state));
+    });
+  },[]);
   const ensureContext = async () => { if(!context.current) context.current=new AudioContext(); if(context.current.state==='suspended') await context.current.resume(); return context.current; };
   const stopSynth = useCallback(() => { if(oscillator.current){try{oscillator.current.stop()}catch{/* already stopped */} oscillator.current.disconnect(); oscillator.current=null;} if(master.current){master.current.disconnect();master.current=null;} setPlaying(false); },[]);
   const playSynth = async () => {
@@ -52,7 +59,7 @@ export function AudioStudio() {
   useEffect(()=>()=>{stopSynth();stopMic();stopFile();void context.current?.close();},[stopSynth,stopMic,stopFile]);
   return <section className="audio-card"><div className="audio-title"><span className="audio-icon"><AudioLines size={14}/></span><div><b>Audio lab</b><small>HEAR THE SPECTRUM</small></div><span className="audio-live"><i/> AUDIO</span></div>
     <div className="audio-row"><button className={`audio-play ${playing?'active':''}`} aria-label={playing?'Stop synth':'Play synth'} onClick={()=>void playSynth()}>{playing?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}</button><div className="audio-row-copy"><b>{playing?'Synth playing':'Shape synthesizer'}</b><small>Additive · {pitch} Hz fundamental</small></div><Music2 size={14} className="audio-row-icon"/></div>
-    <div className="audio-slider"><span><Music2 size={11}/> PITCH</span><input aria-label="Synth base pitch" type="range" min="55" max="440" step="1" value={pitch} onChange={e=>setPitch(+e.target.value)}/><b>{pitch}Hz</b></div><div className="audio-slider"><span><Volume2 size={11}/> VOLUME</span><input aria-label="Synth volume" type="range" min="0" max="0.35" step="0.01" value={volume} onChange={e=>setVolume(+e.target.value)}/><b>{Math.round(volume*100)}%</b></div>
+    <div className="audio-slider"><span><Music2 size={11}/> PITCH</span><input aria-label="Synth base pitch" type="range" min="55" max="440" step="1" value={pitch} onChange={e=>setPitch(+e.target.value)}/><b>{pitch}Hz</b></div><div className="audio-slider"><span><Volume2 size={11}/> VOLUME</span><input aria-label="Synth volume" type="range" min="0" max="0.35" step="0.01" value={volume} onChange={e=>setVolume(+e.target.value)}/><b>{Math.round(volume/0.35*100)}%</b></div>
     <div className="audio-file-row"><button className="audio-file-button" onClick={()=>fileInput.current?.click()}><Upload size={11}/>{fileName?fileName:'LOAD AUDIO CLIP'}</button><input ref={fileInput} hidden type="file" accept="audio/wav,audio/mpeg,audio/ogg,audio/webm,audio/mp4" onChange={e=>{void loadAudioFile(e.target.files?.[0]);e.currentTarget.value=''}}/><small>WAV · MP3 · OGG · ≤10 SEC</small></div>
     {audioError&&<div className="audio-error" role="alert">{audioError}</div>}<div className="mic-row"><button className={`mic-button ${listening?'active':''}`} onClick={()=>void toggleMic()}><Mic size={12}/>{listening?'STOP MIC':'MIC → SHAPE'}</button><div className="mic-meter">{Array.from({length:18},(_,i)=><i key={i} style={{opacity:micLevel>i/18?.9:.2}}/>)}</div></div>
   </section>;

@@ -14,7 +14,8 @@ dependencies = [
   "svgpathtools>=1.6,<2",
   "sqlalchemy[asyncio]>=2.0,<3",
   "aiosqlite>=0.20,<1",
-  "asyncpg>=0.29,<1"
+  "asyncpg>=0.29,<1",
+  "slowapi>=0.1.9,<1"
 ]
 
 [tool.ruff]
