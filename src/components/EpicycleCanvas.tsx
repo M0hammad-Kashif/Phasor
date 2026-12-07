@@ -46,7 +46,7 @@ export function EpicycleCanvas() {
       animationRef.current.t = ((requested % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
       animationRef.current.trail = [];
     };
-    window.addEventListener('epispec-seek', seek);
+    window.addEventListener('phasor-seek', seek);
     const resize = () => {
       const rect = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
@@ -69,7 +69,7 @@ export function EpicycleCanvas() {
       const elapsed = animation.last ? Math.min((now - animation.last) / 1000, .05) : 0;
       animation.last = now;
       if (state.playing && !animation.drawing) animation.t = (animation.t + elapsed * state.speed * Math.PI * 2) % (Math.PI * 2);
-      if (now - phaseSentAt >= 100) { phaseSentAt = now; window.dispatchEvent(new CustomEvent('epispec-phase', { detail: animation.t })); }
+      if (now - phaseSentAt >= 100) { phaseSentAt = now; window.dispatchEvent(new CustomEvent('phasor-phase', { detail: animation.t })); }
       let x = centerX, y = centerY;
       active.forEach(coefficient => {
         const radius = coefficient.amp * scale, angle = coefficient.k * animation.t + coefficient.phase;
@@ -96,7 +96,7 @@ export function EpicycleCanvas() {
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); unsubscribe(); window.removeEventListener('epispec-seek', seek); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); unsubscribe(); window.removeEventListener('phasor-seek', seek); };
   }, []);
 
   const pointFromEvent = (event: React.PointerEvent<HTMLCanvasElement>) => {

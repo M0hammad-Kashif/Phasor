@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStudio } from '../store/studio';
 
-const seek = (detail: number | { step: number }) => window.dispatchEvent(new CustomEvent('epispec-seek', { detail }));
+const seek = (detail: number | { step: number }) => window.dispatchEvent(new CustomEvent('phasor-seek', { detail }));
 
 export function PlaybackTimeline() {
   const [phase, setPhase] = useState(0);
   const sampleCount = useStudio(state => state.coefficients.length || 512);
   useEffect(() => {
     const update = (event: Event) => setPhase((event as CustomEvent<number>).detail);
-    window.addEventListener('epispec-phase', update);
-    return () => window.removeEventListener('epispec-phase', update);
+    window.addEventListener('phasor-phase', update);
+    return () => window.removeEventListener('phasor-phase', update);
   }, []);
   const degrees = Math.round(phase * 180 / Math.PI) % 360;
   return <div className="transport-track">

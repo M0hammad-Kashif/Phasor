@@ -84,3 +84,15 @@ button { color: inherit; }
 .param-form label{font-size:10px}.param-form>small{font-size:9px}.file-drop b{font-size:10px}.file-drop small{font-size:9px}
 @media (max-width:1120px){.workspace{grid-template-columns:260px minmax(390px,1fr) 280px}.left-rail,.right-rail{padding-left:14px;padding-right:14px}}
 @media (max-width:860px){.workspace{grid-template-columns:1fr}.left-rail,.right-rail{padding:12px}.preset-option{height:39px}.advanced-controls{grid-column:1/-1}.advanced-controls>summary{padding:10px}.advanced-control-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.advanced-control-list>.control-card,.advanced-control-list>.audio-card,.advanced-control-list>.insight-card{margin:0}.advanced-control-list>.phase-controls,.advanced-control-list>.audio-card,.advanced-control-list>.insight-card{grid-column:1/-1}.input-card-title b,.upload-option b{font-size:12px}.input-card-title small,.upload-option small{font-size:10px}.preset-label b{font-size:10px}.preset-label small{font-size:9px}.extractor-tabs button{font-size:8px}}
+
+/* The studio opens with a generous canvas; either side panel can be brought in on demand. */
+.workspace{grid-template-columns:minmax(0,1fr)}
+.workspace.left-panel-open{grid-template-columns:300px minmax(0,1fr)}
+.workspace.right-panel-open{grid-template-columns:minmax(0,1fr) 320px}
+.workspace.left-panel-open.right-panel-open{grid-template-columns:300px minmax(420px,1fr) 320px}
+.panel-toggle{width:34px;height:34px;display:grid;place-items:center;border:1px solid #303b44;border-radius:5px;background:#111820;color:#aab8bc;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.panel-toggle:hover,.panel-toggle.active{border-color:#68824f;background:#182219;color:#c5f49e}
+.rail-dismiss{display:flex;align-items:center;gap:8px;margin:0 0 15px auto;padding:7px 9px;border:1px solid #303b44;border-radius:4px;background:#111820;color:#aab8bc;font:10px "DM Sans";cursor:pointer}
+.rail-dismiss:hover{border-color:#68824f;color:#c5f49e}
+@media (max-width:1120px) and (min-width:861px){.workspace.left-panel-open.right-panel-open{grid-template-columns:260px minmax(390px,1fr) 280px}.workspace.left-panel-open{grid-template-columns:260px minmax(0,1fr)}.workspace.right-panel-open{grid-template-columns:minmax(0,1fr) 280px}}
+@media (max-width:860px){.workspace,.workspace.left-panel-open,.workspace.right-panel-open,.workspace.left-panel-open.right-panel-open{grid-template-columns:1fr}.left-rail,.right-rail{max-height:70vh;overflow:auto}}

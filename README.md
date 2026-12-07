@@ -1,4 +1,4 @@
-# EpiSpec Studio
+# Phasor
 
 An interactive Fourier epicycle playground. Pick a bundled curve, draw directly on the canvas, then explore how complex Fourier coefficients reconstruct its path.
 
