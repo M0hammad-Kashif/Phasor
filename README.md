@@ -45,7 +45,7 @@ Start the full stack (PostgreSQL, FastAPI, and the production frontend) with:
 docker compose up --build
 ```
 
-Open `http://localhost:8080`. For local development, the API defaults to SQLite; set `DATABASE_URL` to a PostgreSQL connection string to use PostgreSQL. `vercel.json` configures the SPA build and shared-link routes. `render.yaml` provides a backend service template; set `VITE_API_BASE_URL` to the deployed API's `/api/v1` URL and configure `CORS_ORIGINS` for the frontend domain.
+Open `http://localhost:8080`. For local development, the API defaults to SQLite; set `DATABASE_URL` to a PostgreSQL connection string to use PostgreSQL. On Vercel, `vercel.json` deploys the Vite app at `/` and the FastAPI backend under `/api/*`, with shared-link routes served by the app. Configure a managed PostgreSQL URL as `DATABASE_URL` in Vercel for persistent shares and gallery data; Vercel function storage is not durable. `render.yaml` provides a backend service template; when hosting the frontend separately, set `VITE_API_BASE_URL` to the deployed API's `/api/v1` URL and configure `CORS_ORIGINS` for the frontend domain.
 
 ## Quality checks
 
