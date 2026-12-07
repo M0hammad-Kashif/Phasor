@@ -29,6 +29,16 @@ def test_svg_extracts_shape_and_rejects_scripts(client):
     assert bad.status_code == 422
 
 
+def test_svg_import_accepts_documents_with_many_vector_paths(client):
+    paths = "".join(f'<path d="M{i},0 L{i + 1},0 L{i},1 Z"/>' for i in range(140))
+    response = client.post(
+        "/api/v1/extract/svg",
+        json={"svg": f'<svg xmlns="http://www.w3.org/2000/svg">{paths}</svg>', "samples": 128},
+    )
+    assert response.status_code == 200
+    assert response.json()["count"] == 128
+
+
 def test_share_round_trip_gallery_and_like(client):
     payload = {"title": "Test curve", "tag": "Math", "points": [{"x": 0, "y": 0}, {"x": 40, "y": 0}, {"x": 0, "y": 40}], "config": {"harmonics": 12, "filterMode": "lowpass"}}
     created = client.post("/api/v1/shares", json=payload)

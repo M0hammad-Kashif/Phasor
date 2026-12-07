@@ -20,6 +20,9 @@ from app.math_engine.parametric import ExpressionError, compile_expression, eval
 router = APIRouter(prefix="/extract", tags=["extract"])
 MAX_SAMPLES = 4096
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_SVG_CHARS = 4_500_000
+MAX_SVG_ELEMENTS = 10_000
+MAX_SVG_PATH_COMMANDS = 250_000
 
 
 class ParametricRequest(BaseModel):
@@ -35,7 +38,7 @@ class TextRequest(BaseModel):
 
 
 class SvgRequest(BaseModel):
-    svg: str = Field(min_length=1, max_length=1_000_000)
+    svg: str = Field(min_length=1, max_length=MAX_SVG_CHARS)
     samples: int = Field(default=1024, ge=64, le=MAX_SAMPLES)
 
 
@@ -116,6 +119,14 @@ def _svg_element_points(element: ET.Element, samples: int) -> list[tuple[float, 
     return []
 
 
+def _sample_path(path: Any, length: float, samples: int) -> list[tuple[float, float]]:
+    return [
+        (point.real, point.imag)
+        for i in range(samples)
+        for point in (path.point(path.ilength(length * i / samples)),)
+    ]
+
+
 @router.post("/svg", response_model=PointResponse)
 def extract_svg(payload: SvgRequest) -> PointResponse:
     if re.search(r"<!\s*(?:DOCTYPE|ENTITY)", payload.svg, flags=re.IGNORECASE):
@@ -125,8 +136,8 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
     except ET.ParseError as exc:
         raise HTTPException(status_code=422, detail="SVG markup is invalid.") from exc
     elements = list(root.iter())
-    if len(elements) > 128:
-        raise HTTPException(status_code=422, detail="SVG contains too many elements (maximum 128).")
+    if len(elements) > MAX_SVG_ELEMENTS:
+        raise HTTPException(status_code=422, detail=f"SVG contains too many elements (maximum {MAX_SVG_ELEMENTS}).")
     for element in elements:
         tag = _local_name(element.tag)
         if tag in {"script", "foreignobject", "iframe", "object", "embed", "use", "animate", "set"}:
@@ -136,19 +147,41 @@ def extract_svg(payload: SvgRequest) -> PointResponse:
                 raise HTTPException(status_code=422, detail="SVG transforms must be baked into path coordinates before import.")
             if key.lower().startswith("on") or (key.lower().endswith("href") and not value.startswith("#")):
                 raise HTTPException(status_code=422, detail="Script and external resource attributes are not allowed in SVG.")
-    contours = []
+    longest_length = 0.0
+    longest_path: Any | None = None
+    longest_shape: list[tuple[float, float]] = []
+    total_path_commands = 0
     for element in elements:
+        if _local_name(element.tag) == "path":
+            data = element.attrib.get("d", "")
+            command_count = len(re.findall(r"[MmLlHhVvCcSsQqTtAaZz]", data))
+            total_path_commands += command_count
+            if total_path_commands > MAX_SVG_PATH_COMMANDS:
+                raise HTTPException(status_code=422, detail="SVG path data is too complex to import safely.")
+            if not data or len(data) > 20_000 or command_count > 4096:
+                continue
+            try:
+                path = parse_path(data)
+                length = path.length(error=1e-3)
+            except (ValueError, ZeroDivisionError, OverflowError):
+                continue
+            if length > longest_length:
+                longest_length, longest_path, longest_shape = length, path, []
+            continue
         try:
-            points = _svg_element_points(element, payload.samples)
+            # Low-cost perimeter estimates are enough to compare primitive shapes.
+            points = _svg_element_points(element, min(payload.samples, 64))
         except (ValueError, ZeroDivisionError, OverflowError) as exc:
             raise HTTPException(status_code=422, detail="An SVG path could not be sampled.") from exc
         if len(points) >= 3:
-            contours.append(points)
-    if not contours:
+            length = sum(math.dist(a, b) for a, b in itertools.pairwise([*points, points[0]]))
+            if length > longest_length:
+                longest_length, longest_shape, longest_path = length, points, None
+    if longest_length <= 0:
         raise HTTPException(status_code=422, detail="No supported path or shape was found in the SVG.")
-    # The first extraction slice returns the longest contour to keep the epicycle path continuous.
-    contour = max(contours, key=lambda path: sum(math.dist(a, b) for a, b in itertools.pairwise(path)))
     try:
+        # Sample only the winning path; complex documents can contain thousands of glyph paths.
+        contour = _sample_path(longest_path, longest_length, payload.samples) if longest_path is not None else longest_shape
         sampled = resample_contour(contour, payload.samples)
         return PointResponse(source="svg", points=normalize_points(sampled), count=len(sampled))
     except ValueError as exc:
