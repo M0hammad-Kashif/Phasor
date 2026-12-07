@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import App from './App';
 import { useStudio } from './store/studio';
 import { projectConfig } from './api/project';
@@ -24,4 +25,4 @@ useStudio.subscribe(state=>{
   saveTimer=window.setTimeout(()=>{try{localStorage.setItem(draftKey,JSON.stringify({title:state.presetName,points:state.points,config:projectConfig()}));}catch{/* Storage may be full or disabled. */}},250);
 });
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /></ErrorBoundary></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><App /><SpeedInsights /></ErrorBoundary></React.StrictMode>);

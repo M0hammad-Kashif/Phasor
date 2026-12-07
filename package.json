@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "latest",
+    "@vercel/speed-insights": "^2.1.1",
     "@vitejs/plugin-react": "latest",
     "katex": "^0.19.1",
     "lucide-react": "^0.468.0",
